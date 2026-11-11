@@ -1,0 +1,9 @@
+/target
+/contract/target
+/web/node_modules
+/web/dist
+/web/.env
+/web/.env.local
+/agent-tools
+*.wasm
+.DS_Store
