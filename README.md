@@ -1,73 +1,122 @@
 # Takeback
 
-Takeback is a NEAR payment you can still take back until the other person accepts it.
+A normal NEAR transfer is final in one transaction. Send it to the wrong account and the money is gone.
 
-You choose a recipient, an amount, and a window (15 minutes, 1 hour, or 24 hours). The NEAR moves into the Takeback contract and sits there as a pending payment. It is not in the recipient’s wallet. While the window is open, you can take the full amount back. The recipient can accept, and that is final. If the window ends with no acceptance, anyone can finalize the payment and the full amount returns to you.
+Takeback is the undo button crypto never had. You send a payment that waits for the recipient to accept it. Until they do, you can take it back. If they never accept, it comes back to you. Waiting does not pay the other person.
 
-Expiry never pays the recipient. A mistyped account does not receive the money because time ran out.
+This is not a delayed auto-release. Those products hold funds and then pay the recipient when a timer ends. Takeback pays the recipient only if they accept. When the window ends, a permissionless `finalize` returns the full amount to the sender.
 
-## How this differs from a normal NEAR transfer
+## Try it
 
-A normal transfer is final in the same transaction. The recipient’s balance increases immediately, and there is nothing to accept or undo. Takeback moves the funds into an escrow first. The recipient’s balance changes only if they accept.
+The hosted demo is published by GitHub Actions to [https://mzee04.github.io/takeback/](https://mzee04.github.io/takeback/) after Pages is set to deploy from GitHub Actions. Locally, `npm run dev` in `web/` talks to the same contract with no env file.
 
-## How this differs from a delayed auto-release send
+Do this:
 
-Some NEAR apps hold a payment and then release it to the recipient when a timer ends. The recipient does not have to do anything; waiting is enough. Takeback is the other rule. The recipient is paid only by an explicit accept. When the timer ends, the contract returns the funds to the sender. Take back is not a delay before an automatic payout.
+1. Open the demo and connect a testnet wallet. Meteor and MyNearWallet are in the selector. Use a full-access key. The deposit is the payment.
+2. Enter another testnet account, an amount of at least 0.001 NEAR, and a window. 15 minutes is the default.
+3. Create the pending payment. The wallet asks for the amount plus a 0.02 NEAR storage buffer. Unused buffer comes back in that transaction. The NEAR is in the contract, not in the recipient’s wallet.
+4. On the recipient account, open Incoming and Accept. That payment is final, and Take back is gone.
+5. Or, on the sender account, open Outgoing and Take back before they accept. The full amount returns, and they can no longer accept it.
+6. Or do neither. When the window closes, the card says the window is closed. Either account presses Return. The sender receives the NEAR. The recipient does not.
 
-## Statuses
-
-| What you see | Meaning |
-| --- | --- |
-| Pending | In the contract. The sender can take it back. The recipient can accept. |
-| Accepting / Taking back / Returning | The transfer receipt is in flight. |
-| Accepted | The recipient has the NEAR. Final. |
-| Taken back | The sender took it back before acceptance. |
-| Returned | The window ended and the NEAR went back to the sender. |
-
-The amount you enter is the amount that moves. Gas is paid by the wallet, outside that amount. Creating a payment also attaches a storage buffer (2,000 bytes, currently 0.02 NEAR). The contract keeps only the bytes that record uses and refunds the rest of the buffer in the same transaction. Taking a payment back or finalizing it returns the full payment. The storage already used by the record stays in the contract so the history can be read without an indexer.
+You can watch the same three outcomes already on chain. Each payment below is 0.1 NEAR from `takeback-f87890.testnet` to `tbrecv-f87890.testnet`.
 
 ## Contract
 
-Native NEAR only. NEP-141 tokens are not escrowed in this version: a fungible-token transfer can fail when the recipient is not storage-registered, and that is a second way for a payment to get stuck. v1 keeps one asset path and tests it.
+`takeback-f87890.testnet` on NEAR testnet.
 
-There is no owner and no method that can redirect funds to a third party.
+[Account on NearBlocks](https://testnet.nearblocks.io/address/takeback-f87890.testnet)
 
-| Method | Who | Deposit |
+`get_config` returns standard `takeback`, version `1.0.0`, windows of 900, 3600, and 86400 seconds, a minimum of 0.001 NEAR, and a storage buffer of 0.02 NEAR.
+
+## Transactions
+
+| What | Id | Transaction |
 | --- | --- | --- |
-| `new` | Once, at deploy | 0 |
-| `create(recipient, amount, window_seconds)` | Sender | Payment + storage buffer |
-| `accept(id)` | Recipient, before expiry | 0 |
-| `take_back(id)` | Sender, before expiry | 0 |
-| `finalize(id)` | Anyone, after expiry | 0 |
-| `get_config`, `get_transfer`, `list_for_account` | Anyone | view calls |
+| Deploy and `new` | | [Q7GHfpEk8u8o1G1dESN3kzLQRLdq3dubqojLXbXAHUS](https://testnet.nearblocks.io/txns/Q7GHfpEk8u8o1G1dESN3kzLQRLdq3dubqojLXbXAHUS) |
+| Create, 15-minute window | 1 | [8DFzaUiEGdXo7U91VaQPvpNztPeW1nKxtKK66gHiKWDp](https://testnet.nearblocks.io/txns/8DFzaUiEGdXo7U91VaQPvpNztPeW1nKxtKK66gHiKWDp) |
+| Create, then accept | 2 | [41mbzGMxvMgwQMZC8LyccjSfu8mPsCbkzUEfwtswS2jG](https://testnet.nearblocks.io/txns/41mbzGMxvMgwQMZC8LyccjSfu8mPsCbkzUEfwtswS2jG) |
+| Accept by `tbrecv-f87890.testnet` | 2 | [HxEfDqfEqah1zvZpFqUCvu2sdeDVXWuRKKPfChtKTBSq](https://testnet.nearblocks.io/txns/HxEfDqfEqah1zvZpFqUCvu2sdeDVXWuRKKPfChtKTBSq) |
+| Create, then take back | 3 | [8nVUroC8VUg5p8rj4ySDm2xq73eAyPphY64T2iuj2oVJ](https://testnet.nearblocks.io/txns/8nVUroC8VUg5p8rj4ySDm2xq73eAyPphY64T2iuj2oVJ) |
+| Take back by the sender | 3 | [H7oGZ8WDgV14UGenZ1zvapgsoQbPpfSVgxaWMPqauij2](https://testnet.nearblocks.io/txns/H7oGZ8WDgV14UGenZ1zvapgsoQbPpfSVgxaWMPqauij2) |
+| `finalize` after the 15-minute window, called by the recipient | 1 | [2VsrfGtw4oV5ziQdNNNxYEWEYQR5fxvZPjR3DVuWz752](https://testnet.nearblocks.io/txns/2VsrfGtw4oV5ziQdNNNxYEWEYQR5fxvZPjR3DVuWz752) |
 
-`amount` is yoctoNEAR, as a string. `window_seconds` must be `900`, `3600`, or `86400`. The minimum payment is 0.001 NEAR. You cannot pay yourself.
+What was read back on chain:
 
-Settlement updates state to `settling`, transfers the NEAR, then `on_settled` records the outcome. If the transfer receipt fails, the payment goes back to pending instead of being marked final.
+- Payment 2 is `accepted`. `tbrecv-f87890.testnet` had 10.00 NEAR available before these calls and 10.10 NEAR after accept.
+- Payment 3 is `taken_back`. The recipient balance stayed 10.10 NEAR. That 0.1 NEAR was not paid to them.
+- Payment 1 is `returned`. `finalize` was sent by the recipient after the window. Their balance was still 10.10 NEAR afterward, so the expired payment was not paid to them. The sender of these three payments is the contract account, so the returned 0.1 NEAR is a transfer back onto that same account.
 
-Events use the NEP-297 prefix `EVENT_JSON:` with standard `takeback` and version `1.0.0`: `create`, `settle_started`, `accepted`, `taken_back`, `returned`, `settle_failed`.
+NEAR explorer copies of the same transactions:
 
-## Run the tests
+- [Deploy](https://explorer.testnet.near.org/transactions/Q7GHfpEk8u8o1G1dESN3kzLQRLdq3dubqojLXbXAHUS)
+- [Create 1](https://explorer.testnet.near.org/transactions/8DFzaUiEGdXo7U91VaQPvpNztPeW1nKxtKK66gHiKWDp)
+- [Create 2](https://explorer.testnet.near.org/transactions/41mbzGMxvMgwQMZC8LyccjSfu8mPsCbkzUEfwtswS2jG)
+- [Accept 2](https://explorer.testnet.near.org/transactions/HxEfDqfEqah1zvZpFqUCvu2sdeDVXWuRKKPfChtKTBSq)
+- [Create 3](https://explorer.testnet.near.org/transactions/8nVUroC8VUg5p8rj4ySDm2xq73eAyPphY64T2iuj2oVJ)
+- [Take back 3](https://explorer.testnet.near.org/transactions/H7oGZ8WDgV14UGenZ1zvapgsoQbPpfSVgxaWMPqauij2)
+- [Finalize 1](https://explorer.testnet.near.org/transactions/2VsrfGtw4oV5ziQdNNNxYEWEYQR5fxvZPjR3DVuWz752)
 
-Rust 1.95 or newer (stable is fine). From the repo root:
+## How it works
+
+The contract has no owner and no method that withdraws to anyone except the sender or the recipient of that payment.
+
+| Call | Who | What you see |
+| --- | --- | --- |
+| `create(recipient, amount, window_seconds)` | Sender. Attach the amount plus the storage buffer. | Status `pending`. The amount is the exact yoctoNEAR string you passed. |
+| `accept(id)` | Recipient, before `expires_at`. Deposit 0. | Status `accepted`. Final. |
+| `take_back(id)` | Sender, before `expires_at`. Deposit 0. | Status `taken_back`. The full amount returns to the sender. |
+| `finalize(id)` | Anyone, at or after `expires_at`. Deposit 0. | Status `returned`. The full amount returns to the sender. |
+
+`window_seconds` must be 900, 3600, or 86400. You cannot pay yourself. The minimum is 0.001 NEAR.
+
+Accept, take back, and finalize set the payment to `settling`, transfer the NEAR, then `on_settled` records the result. If the transfer receipt fails, the payment goes back to `pending` instead of being marked final.
+
+Storage for the record stays in the contract so `list_for_account` can show history without an indexer. Gas is paid by the signer, not subtracted from the escrowed amount.
+
+Events are NEP-297 `EVENT_JSON` lines with standard `takeback` and version `1.0.0`: `create`, `settle_started`, `accepted`, `taken_back`, `returned`, `settle_failed`.
+
+Native NEAR only. NEP-141 is not escrowed. A fungible-token transfer can fail when the recipient has no storage deposit, which would be a second way for a payment to get stuck.
+
+## Tests
+
+`cargo test` in `contract/` runs 16 unit tests. They cover create, the storage refund, accept, take back, expiry then `finalize`, take back after accept, accept after take back, accept after expiry, the wrong account, a third party, a second payment between the same pair, a short deposit, and the storage buffer on 64-character account ids.
+
+On testnet, accept, take back, and finalize were executed against `takeback-f87890.testnet` and read back with `get_transfer` and `list_for_account`. The 15-minute preset is the shortest window the contract allows. `cargo test` also covers expiry without waiting, plus the wrong account, a third party, and a second payment between the same pair.
+
+## Run locally
+
+Requirements: Node 22, Rust stable (1.95 or newer).
+
+```bash
+cd web
+npm install
+npm run dev
+```
+
+Open http://127.0.0.1:4287/ . The dev server uses base `/`. The production build uses base `/takeback/` so GitHub Pages project hosting resolves assets.
 
 ```bash
 cd contract
 cargo test
 ```
 
-The tests cover create, accept, take back, expiry refund, take back after accept, accept after take back, accept after expiry, the wrong account, a third party, a second payment between the same pair, a short deposit, and the storage buffer.
+To deploy your own copy, create two testnet accounts with the faucet, fund the contract account with at least 4 NEAR (the wasm locks about 1.97 NEAR for code), and run:
 
-## Build the contract
+```bash
+scripts/deploy-testnet.sh your-contract.testnet
+```
 
-Preferred, with [cargo-near](https://github.com/near/cargo-near):
+That script builds the wasm and calls `new`. It reads no key from this repo. Keys stay in your keychain. Then set `VITE_CONTRACT_ID` in `web/.env` if you do not want the default `takeback-f87890.testnet`.
+
+Build the wasm without deploying:
 
 ```bash
 cd contract
 cargo near build non-reproducible-wasm
 ```
 
-The wasm is written under `contract/target/near/`. Without cargo-near:
+Without cargo-near:
 
 ```bash
 cd contract
@@ -75,142 +124,16 @@ rustup target add wasm32-unknown-unknown
 cargo build --release --target wasm32-unknown-unknown
 ```
 
-That file is `contract/target/wasm32-unknown-unknown/release/takeback.wasm`.
+The file is `contract/target/wasm32-unknown-unknown/release/takeback.wasm`.
 
-## Deploy to testnet
+## Hackathon
 
-Install [near-cli-rs](https://docs.near.org/tools/cli). Nothing in this repo is a key, and the app is not pointed at a deployed contract until you set one.
+Development for the NEAR Hackathon ends 14 Nov 2026, 23:59 UTC.
 
-Create a testnet account, then a contract account with enough NEAR for the code (the release wasm is about 200 KB, a little under 2 NEAR of storage, so fund the contract account with at least 4 NEAR):
+Takeback fits the Real-World Money track (`realworld`): a person-to-person payment a sender can still undo, instead of a transfer that is permanent the moment it is sent. It does not use NEAR Intents or a stablecoin. The asset in this version is native NEAR.
 
-```bash
-near account create-account sponsor-by-faucet-service yourname.testnet \
-  autogenerate-new-keypair save-to-keychain network-config testnet create
+It is not an agent spending-policy wallet, and it is not named Recall.
 
-near account create-account fund-myself takeback.yourname.testnet '4 NEAR' \
-  autogenerate-new-keypair save-to-keychain \
-  sign-as yourname.testnet network-config testnet sign-with-keychain send
-```
+## Pages
 
-Deploy and initialize:
-
-```bash
-scripts/deploy-testnet.sh takeback.yourname.testnet
-```
-
-The script builds the wasm and runs:
-
-```bash
-near contract deploy takeback.yourname.testnet \
-  use-file <path-to-takeback.wasm> \
-  with-init-call new json-args '{}' \
-  prepaid-gas '30 Tgas' attached-deposit '0 NEAR' \
-  network-config testnet sign-with-keychain send
-```
-
-If the account already has Takeback state and you are only replacing code that still matches that state, deploy again with `without-init-call` instead of `with-init-call`. `new` panics once the contract is initialized.
-
-Check it:
-
-```bash
-near contract call-function as-read-only takeback.yourname.testnet get_config \
-  json-args '{}' network-config testnet now
-```
-
-`storage_buffer` is the yoctoNEAR string the wallet should add on top of the payment. At the current storage price that is 0.02 NEAR.
-
-## Run the app
-
-```bash
-cd web
-cp .env.example .env
-```
-
-Set `VITE_CONTRACT_ID` to the account you deployed, for example `takeback.yourname.testnet`. Leave it empty and the app still opens, with a notice that it is not pointed at a contract. It does not invent balances or transaction hashes.
-
-```bash
-npm install
-npm run dev
-```
-
-The dev server listens on port 4287. Wallet choices are Meteor and MyNearWallet, on testnet. Sign-in does not create a function-call access key, because the deposit on create is the payment itself and has to come from a full access key.
-
-`VITE_NEAR_RPC_URL` defaults to `https://test.rpc.fastnear.com`.
-
-## Try the three paths
-
-Use two testnet accounts. Below, the contract account is `$C`, the sender is `alice.testnet`, and the recipient is `bob.testnet`. The same calls are what the app buttons send. One NEAR is `1000000000000000000000000` yoctoNEAR. Attach the payment plus the storage buffer from `get_config` (0.02 NEAR with the current byte price).
-
-### Accept
-
-Alice creates a payment. Bob accepts it. Alice can no longer take it back.
-
-```bash
-near contract call-function as-transaction "$C" create \
-  json-args '{"recipient":"bob.testnet","amount":"1000000000000000000000000","window_seconds":900}' \
-  prepaid-gas '80 Tgas' attached-deposit '1.02 NEAR' \
-  sign-as alice.testnet network-config testnet sign-with-keychain send
-
-near contract call-function as-transaction "$C" accept \
-  json-args '{"id":1}' \
-  prepaid-gas '100 Tgas' attached-deposit '0 NEAR' \
-  sign-as bob.testnet network-config testnet sign-with-keychain send
-```
-
-In the app, Bob’s Incoming list shows Accept. After it confirms, the payment moves to Closed as Accepted.
-
-### Take back
-
-Alice creates another payment and takes it back before Bob accepts. Bob can no longer accept that id.
-
-```bash
-near contract call-function as-transaction "$C" create \
-  json-args '{"recipient":"bob.testnet","amount":"1000000000000000000000000","window_seconds":3600}' \
-  prepaid-gas '80 Tgas' attached-deposit '1.02 NEAR' \
-  sign-as alice.testnet network-config testnet sign-with-keychain send
-
-near contract call-function as-transaction "$C" take_back \
-  json-args '{"id":2}' \
-  prepaid-gas '100 Tgas' attached-deposit '0 NEAR' \
-  sign-as alice.testnet network-config testnet sign-with-keychain send
-```
-
-In the app, Alice uses Take back on the outgoing card. The card asks for a confirmation, then the full amount is returned.
-
-### Expiry refund
-
-Alice creates a 15-minute payment and neither person accepts or takes it back. The contract does not pay Bob when the timer ends. After the window, either account calls `finalize`. The NEAR goes to Alice.
-
-```bash
-near contract call-function as-transaction "$C" create \
-  json-args '{"recipient":"bob.testnet","amount":"1000000000000000000000000","window_seconds":900}' \
-  prepaid-gas '80 Tgas' attached-deposit '1.02 NEAR' \
-  sign-as alice.testnet network-config testnet sign-with-keychain send
-
-# after 15 minutes
-near contract call-function as-transaction "$C" finalize \
-  json-args '{"id":3}' \
-  prepaid-gas '100 Tgas' attached-deposit '0 NEAR' \
-  sign-as bob.testnet network-config testnet sign-with-keychain send
-```
-
-In the app, a pending card whose window has closed replaces Accept and Take back with Return to me (for the sender) or Return to sender (for the recipient). The shortest window is 15 minutes, because those three presets are the only ones the contract allows.
-
-List what an account can see:
-
-```bash
-near contract call-function as-read-only "$C" list_for_account \
-  json-args '{"account_id":"alice.testnet","skip":0,"limit":20}' \
-  network-config testnet now
-```
-
-## Project layout
-
-```
-contract/     Rust crate and unit tests
-web/          Vite + React + TypeScript app
-scripts/      Testnet deploy script
-HACKATHON.md  One-page brief
-```
-
-See `HACKATHON.md` for the short judging notes.
+`.github/workflows/pages.yml` builds `web/` on every push to `main` and deploys `web/dist` with `VITE_CONTRACT_ID=takeback-f87890.testnet`. In the GitHub repo, set Pages to GitHub Actions. The site is then [https://mzee04.github.io/takeback/](https://mzee04.github.io/takeback/).

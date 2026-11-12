@@ -1,4 +1,7 @@
-const rawContractId = import.meta.env.VITE_CONTRACT_ID?.trim() ?? "";
+/** Live testnet deployment. Override with VITE_CONTRACT_ID if you deploy your own. */
+const DEFAULT_CONTRACT_ID = "takeback-f87890.testnet";
+
+const rawContractId = import.meta.env.VITE_CONTRACT_ID?.trim() || DEFAULT_CONTRACT_ID;
 
 export const contractId = rawContractId.length > 0 ? rawContractId : null;
 

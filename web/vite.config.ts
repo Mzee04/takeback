@@ -3,7 +3,9 @@ import react from "@vitejs/plugin-react"
 import { fileURLToPath, URL } from "node:url"
 import { defineConfig } from "vite"
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  // GitHub Pages project site: https://mzee04.github.io/takeback/
+  base: mode === "production" ? "/takeback/" : "/",
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
@@ -22,4 +24,4 @@ export default defineConfig({
     port: 4287,
     strictPort: true,
   },
-})
+}))
